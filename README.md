@@ -5,6 +5,7 @@ A containerised version of [nyrahul/wisecow](https://github.com/nyrahul/wisecow)
 ## Result
 
 ![Deployment result](ScreenShot.png)
+![Script output](ScreenShotScripts.png)
 
 ## Project structure
 
