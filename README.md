@@ -1,28 +1,71 @@
 # Cow wisdom web server
 
-## Prerequisites
+A containerised version of [nyrahul/wisecow](https://github.com/nyrahul/wisecow), deployed on Kubernetes (k3d) with TLS and a GitHub Actions CI/CD pipeline.
 
+## Result
+
+![Deployment result](ScreenShot.png)
+
+## Project structure
+
+| Path | Purpose |
+|---|---|
+| `wisecow.sh` | Application source |
+| `Dockerfile` | Container image, runs as a non-root user |
+| `k8s/` | Deployment, Service and TLS Ingress |
+| `.github/workflows/ci-cd.yaml` | Build, push and deploy pipeline |
+| `scripts/system_health.sh` | System health monitoring script |
+| `scripts/app_health_checker.py` | Application health checker |
+
+## Run locally without containers
+
+```bash
+sudo apt install fortune-mod cowsay netcat-openbsd -y
+export PATH="$PATH:/usr/games"
+./wisecow.sh
 ```
-sudo apt install fortune-mod cowsay -y
+
+Then open `http://localhost:4499`.
+
+## Deploy on Kubernetes
+
+Requires Docker, kubectl and k3d.
+
+```bash
+docker build -t wisecow:test .
+k3d cluster create wisecow -p "80:80@loadbalancer" -p "443:443@loadbalancer"
+k3d image import wisecow:test -c wisecow
+
+openssl req -x509 -nodes -newkey rsa:2048 -days 365 -keyout tls.key -out tls.crt \
+  -subj "/CN=wisecow.local" -addext "subjectAltName=DNS:wisecow.local"
+kubectl create secret tls wisecow-tls --cert=tls.crt --key=tls.key
+
+kubectl apply -f k8s/
+kubectl set image deployment/wisecow wisecow=wisecow:test
+kubectl rollout status deployment/wisecow
+
+echo "127.0.0.1 wisecow.local" | sudo tee -a /etc/hosts
+curl --cacert tls.crt https://wisecow.local
 ```
 
-## How to use?
+## CI/CD
 
-1. Run `./wisecow.sh`
-2. Point the browser to server port (default 4499)
+Every push to `main`:
 
-## What to expect?
-![wisecow](https://github.com/nyrahul/wisecow/assets/9133227/8d6bfde3-4a5a-480e-8d55-3fef60300d98)
+1. Builds the Docker image on a GitHub-hosted runner.
+2. Pushes it to GitHub Container Registry, tagged with the commit SHA.
+3. Deploys it to the cluster through a self-hosted runner.
 
-# Problem Statement
-Deploy the wisecow application as a k8s app
+## TLS
 
-## Requirement
-1. Create Dockerfile for the image and corresponding k8s manifest to deploy in k8s env. The wisecow service should be exposed as k8s service.
-2. Github action for creating new image when changes are made to this repo
-3. [Challenge goal]: Enable secure TLS communication for the wisecow app.
+Traefik, the ingress controller included with k3d, terminates TLS using a self-signed certificate stored in the `wisecow-tls` secret. The private key is not committed to the repository.
 
-## Expected Artifacts
-1. Github repo containing the app with corresponding dockerfile, k8s manifest, any other artifacts needed.
-2. Github repo with corresponding github action.
-3. Github repo should be kept private and the access should be enabled for following github IDs: nyrahul
+## Scripts
+
+```bash
+./scripts/system_health.sh
+python3 scripts/app_health_checker.py https://wisecow.local --cafile tls.crt
+```
+
+- **System health:** checks CPU, memory, disk and process count, and logs an alert when a threshold is exceeded.
+- **App health checker:** reports `UP` or `DOWN` based on the HTTP status code.
