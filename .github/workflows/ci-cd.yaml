@@ -30,7 +30,9 @@ jobs:
         with:
           context: .
           push: true
-          tags: ${{ steps.img.outputs.image }}
+          tags: |
+            ${{ steps.img.outputs.image }}
+            ghcr.io/vswaroop07/wisecow:latest
 
   deploy:
     needs: build

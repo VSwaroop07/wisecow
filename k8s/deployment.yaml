@@ -14,7 +14,7 @@ spec:
     spec:
       containers:
         - name: wisecow
-          image: ghcr.io/YOUR_GITHUB_USERNAME/wisecow:latest
+          image: ghcr.io/vswaroop07/wisecow:latest
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 4499
